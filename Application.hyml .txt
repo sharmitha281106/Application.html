@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AptiPro - Master Suite Pro</title>
+    <style>
+        :root {
+            --primary: #6366f1;
+            --bg: #0f172a;
+            --card: #1e293b;
+            --text: #f1f5f9;
+            --accent: #fbbf24; /* Golden color */
+        }
+
+
+        .light-mode {
+            --bg: #f8fafc;
+            --card: #ffffff;
+            --text: #1e293b;
+        }
+
+
+        body { 
+            font-family: 'Inter', sans-serif; 
+            background: var(--bg); 
+            color: var(--text); 
+            margin: 0; 
+            transition: 0.3s;
+        }
+
+
+        /* Settings Modal */
+        #settings-modal {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.8); display: none; z-index: 100;
+            align-items: center; justify-content: center;
+        }
+        .settings-content {
+            background: var(--card); padding: 30px; border-radius: 15px;
+            width: 300px; box-shadow: 0 0 20px var(--primary);
+        }
+
+
+        .header { padding: 40px; background: linear-gradient(135deg, #4f46e5, #9333ea); text-align: center; color: white; }
+        
+        .category-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; padding: 30px; max-width: 800px; margin: auto; }
+        
+        .cat-card { 
+            background: var(--card); border: 2px solid #334155; padding: 25px; border-radius: 15px; 
+            text-align: center; position: relative; cursor: pointer; transition: 0.3s;
+        }
+        .locked { opacity: 0.6; cursor: not-allowed; filter: grayscale(1); }
+        .locked::after { content: '🔒 Locked'; position: absolute; top: 10px; right: 10px; font-size: 0.8rem; background: #ef4444; color: white; padding: 2px 8px; border-radius: 5px; }
+
+
+        .option-btn { 
+            width: 100%; padding: 15px; margin: 8px 0; border: 2px solid #475569; 
+            border-radius: 10px; background: #334155; color: white; cursor: pointer;
+        }
+        .correct { background: #1e3a8a !important; border-color: var(--accent) !important; animation: pulse 0.5s; }
+
+
+        /* Golden Flower Particle */
+        .flower {
+            position: absolute; pointer-events: none; font-size: 20px;
+            z-index: 1000; animation: goldenFloat 1.5s ease-out forwards;
+        }
+
+
+        @keyframes goldenFloat {
+            0% { transform: translate(0,0) scale(1); opacity: 1; }
+            100% { transform: translate(var(--dx), var(--dy)) rotate(360deg); opacity: 0; }
+        }
+
+
+        .nav-bar { display: flex; justify-content: space-between; padding: 15px 30px; background: var(--card); }
+        .btn-icon { background: none; border: 1px solid var(--primary); color: var(--text); padding: 8px 15px; border-radius: 8px; cursor: pointer; }
+        
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+
+
+<div class="nav-bar">
+    <div id="user-display">👤 Guest</div>
+    <button class="btn-icon" onclick="toggleSettings()">⚙️ Settings</button>
+</div>
+
+
+<div id="settings-modal">
+    <div class="settings-content">
+        <h3>Settings</h3>
+        <label>Username:</label>
+        <input type="text" id="set-user" placeholder="Enter name" style="width:100%; margin-bottom:15px;">
+        
+        <label>Theme:</label>
+        <button onclick="setTheme('dark')" style="width:45%">Dark</button>
+        <button onclick="setTheme('light')" style="width:45%">Light</button>
+        
+        <div style="margin-top:20px;">
+            <label><input type="checkbox" id="set-sound" checked> Sound Effects</label><br>
+            <label><input type="checkbox" id="set-notify" checked> Notifications</label>
+        </div>
+        <button onclick="saveSettings()" style="width:100%; margin-top:20px; background:var(--primary); color:white; border:none; padding:10px; border-radius:5px;">Save & Close</button>
+    </div>
+</div>
+
+
+<div id="dashboard">
+    <div class="header">
+        <h1>🎓 AptiPro Master Suite</h1>
+        <p>Complete levels to unlock the next challenge!</p>
+    </div>
+    <div class="category-grid" id="category-box">
+        </div>
+</div>
+
+
+<div id="quiz-container" class="hidden" style="max-width: 600px; margin: 40px auto; padding: 20px;">
+    <div style="display:flex; justify-content: space-between; margin-bottom: 20px;">
+        <h2 id="cat-name">Category</h2>
+        <h2 id="q-counter">1/25</h2>
+    </div>
+    <div id="q-text" style="font-size: 1.3rem; margin-bottom: 20px;"></div>
+    <div id="options-box"></div>
+    <div id="feedback" class="hidden" style="margin-top:20px; padding:15px; background:rgba(99, 102, 241, 0.2); border-radius:10px;">
+        <p id="logic-text"></p>
+        <button onclick="nextQuestion()" style="width:100%; padding:15px; background:var(--primary); color:white; border:none; border-radius:10px;">Continue →</button>
+    </div>
+</div>
+
+
+<div id="result-screen" class="hidden" style="text-align: center; padding: 50px;">
+    <h1 id="result-emoji">🎉</h1>
+    <h2 id="result-score">0/25</h2>
+    <p id="result-msg"></p>
+    <button onclick="location.reload()" style="padding:15px 30px; background:var(--primary); color:white; border:none; border-radius:10px;">Back to Dashboard</button>
+</div>
+
+
+<script>
+    // Logic: Level 0 must be completed to unlock Level 1, etc.
+    const categories = [
+        { id: 'Arithmetic', name: '🔢 Numerical', limit: 25 },
+        { id: 'Logical', name: '🧠 Logical', limit: 25 },
+        { id: 'JavaBasics', name: '📜 Java Basics', limit: 25 },
+        { id: 'JavaDebug', name: '🐛 Java Debugging', limit: 25 }
+    ];
+
+
+    // [The questionBank object remains the same as your provided code]
+    const questionBank = {
+        'Arithmetic': [
+            { q: "A speed of 14 m/sec is the same as:", options: ["28 km/hr", "46.6 km/hr", "50.4 km/hr", "70 km/hr"], correct: 2, logic: "14 * (18/5) = 50.4 km/hr." },
+            { q: "If 5% of x is 600, then x is:", options: ["12000", "10000", "15000", "8000"], correct: 0, logic: "0.05x = 600 => x = 600/0.05 = 12000." },
+            { q: "A person crosses a 600m long street in 5 mins. Speed in km/hr?", options: ["3.6", "7.2", "8.4", "10"], correct: 1, logic: "Speed = 600/300s = 2 m/s. 2 * 18/5 = 7.2 km/hr." },
+            { q: "What is 25% of 25% of 100?", options: ["6.25", "12.5", "2.5", "0.625"], correct: 0, logic: "0.25 * 0.25 * 100 = 6.25." },
+            { q: "Simple interest on Rs. 2500 at 5% for 2 years?", options: ["Rs. 250", "Rs. 500", "Rs. 150", "Rs. 100"], correct: 0, logic: "(2500 * 5 * 2) / 100 = 250." },
+            { q: "Average of first five multiples of 3?", options: ["3", "9", "12", "15"], correct: 1, logic: "(3+6+9+12+15)/5 = 9." },
+            { q: "If a:b = 2:3 and b:c = 4:5, then a:c is:", options: ["8:15", "2:5", "3:4", "1:2"], correct: 0, logic: "(2/3) * (4/5) = 8/15." },
+            { q: "Cube root of 1331 is:", options: ["11", "12", "13", "21"], correct: 0, logic: "11^3 = 1331." },
+            { q: "If 10 men do work in 20 days, how many days for 20 men?", options: ["10 days", "5 days", "40 days", "15 days"], correct: 0, logic: "M1D1 = M2D2. 10*20 = 20*x => x = 10." },
+            { q: "Sum is 25, Difference is 13. Find the numbers.", options: ["19, 6", "20, 5", "18, 7", "14, 11"], correct: 0, logic: "x+y=25, x-y=13. 2x=38, x=19." },
+            { q: "Cost Price = 200, Profit = 10%. Selling Price?", options: ["220", "210", "250", "190"], correct: 0, logic: "200 + 20 = 220." },
+            { q: "100m train passes bridge in 10s at 72km/hr. Bridge length?", options: ["100m", "200m", "50m", "150m"], correct: 0, logic: "72km/h = 20m/s. Total dist = 200m. 200 - 100 = 100m." },
+            { q: "Find the HCF of 12 and 16.", options: ["2", "4", "6", "8"], correct: 1, logic: "Highest common divisor is 4." },
+            { q: "Percentage of 3/5 is:", options: ["30%", "40%", "60%", "80%"], correct: 2, logic: "3/5 * 100 = 60%." },
+            { q: "Square of 25 is:", options: ["625", "525", "225", "425"], correct: 0, logic: "25 * 25 = 625." },
+            { q: "The ratio of 500m to 1km is:", options: ["1:2", "2:1", "1:1", "5:1"], correct: 0, logic: "500 : 1000 = 1:2." },
+            { q: "If x + 5 = 12, then x is:", options: ["7", "17", "5", "6"], correct: 0, logic: "12 - 5 = 7." },
+            { q: "Smallest prime number?", options: ["0", "1", "2", "3"], correct: 2, logic: "2 is the smallest and only even prime." },
+            { q: "Circle radius is 7. Find Circumference.", options: ["22", "44", "88", "14"], correct: 1, logic: "2 * (22/7) * 7 = 44." },
+            { q: "0.5 * 0.5 = ?", options: ["0.25", "2.5", "0.025", "25"], correct: 0, logic: "0.5 * 0.5 = 0.25." },
+            { q: "If 12 eggs cost Rs 60, cost of 5 eggs?", options: ["20", "25", "30", "15"], correct: 1, logic: "5 per egg * 5 = 25." },
+            { q: "Diagonal of a square with side 10?", options: ["10√2", "20", "10", "100"], correct: 0, logic: "Side * sqrt(2)." },
+            { q: "LCM of 4 and 6?", options: ["12", "24", "4", "6"], correct: 0, logic: "12 is the smallest common multiple." },
+            { q: "Convert 0.75 to fraction.", options: ["3/4", "1/2", "1/4", "4/5"], correct: 0, logic: "75/100 = 3/4." },
+            { q: "Sum of angles in a triangle?", options: ["90", "180", "360", "270"], correct: 1, logic: "Always 180 degrees." }
+        ],
+        'Logical': [
+            { q: "SCD, TEF, UGH, ____, WKL", options: ["CMN", "UJI", "VIJ", "IJT"], correct: 2, logic: "First letters: S,T,U,V,W. Pairs: CD, EF, GH, IJ." },
+            { q: "FISH = EHRG, JUNGLE = ?", options: ["ITMFKD", "ITNFKD", "KVOHMF", "TIMFKD"], correct: 0, logic: "Each letter is shifted back by 1." },
+            { q: "Lady is daughter of my mother's only son. Relation?", options: ["Father", "Uncle", "Brother", "Son"], correct: 0, logic: "Only son is 'Self'. Daughter of self." },
+            { q: "Series: 2, 6, 12, 20, 30, ...?", options: ["40", "42", "44", "50"], correct: 1, logic: "+4, +6, +8, +10, +12 = 42." },
+            { q: "Odd one out:", options: ["Square", "Triangle", "Rectangle", "Circle"], correct: 3, logic: "Circle has no vertices." },
+            { q: "1=3, 2=5, 3=7, 4=?", options: ["8", "9", "10", "11"], correct: 1, logic: "(n * 2) + 1." },
+            { q: "Light : Sun :: Heat : ?", options: ["Moon", "Fire", "Ice", "Stars"], correct: 1, logic: "Fire produces heat." },
+            { q: "Series: J14, L16, N18, P20, ...?", options: ["R22", "S22", "Q21", "T24"], correct: 0, logic: "Letter +2, Num +2." },
+            { q: "Odd one out:", options: ["Parsley", "Basil", "Dill", "Mayonnaise"], correct: 3, logic: "Mayo is a condiment, others are herbs." },
+            { q: "Book : Reading :: Fork : ?", options: ["Drawing", "Writing", "Eating", "Stirring"], correct: 2, logic: "Fork's primary purpose is eating." },
+            { q: "Series: 1, 4, 9, 16, 25, ...?", options: ["30", "35", "36", "49"], correct: 2, logic: "Perfect squares (6x6=36)." },
+            { q: "If RED = 27, BLUE = ?", options: ["40", "35", "42", "30"], correct: 0, logic: "B(2)+L(12)+U(21)+E(5) = 40." },
+            { q: "Odometer : Distance :: Compass : ?", options: ["Speed", "Hiking", "Direction", "Needle"], correct: 2, logic: "Compass shows direction." },
+            { q: "Series: 8, 24, 12, 36, 18, 54, ...?", options: ["27", "108", "68", "72"], correct: 0, logic: "x3, /2 pattern. 54/2 = 27." },
+            { q: "Odd one out:", options: ["January", "May", "July", "November"], correct: 3, logic: "November has 30 days, others have 31." },
+            { q: "Cup : Lip :: Bird : ?", options: ["Bush", "Grass", "Forest", "Beak"], correct: 3, logic: "Lip is part used for cup, Beak for bird." },
+            { q: "Sum of 'CAT' positions?", options: ["20", "24", "26", "22"], correct: 1, logic: "3 + 1 + 20 = 24." },
+            { q: "Series: 5, 10, 20, 40, ...?", options: ["50", "60", "80", "100"], correct: 2, logic: "Doubling pattern." },
+            { q: "A is B's sister. C is B's mother. C to A?", options: ["Mother", "Aunt", "Daughter", "Grandmother"], correct: 0, logic: "Mother of B is mother of A." },
+            { q: "Series: 100, 90, 81, 73, ...?", options: ["65", "66", "70", "60"], correct: 1, logic: "-10, -9, -8, -7 = 66." },
+            { q: "Marathon : Race :: Hibernation : ?", options: ["Winter", "Bear", "Sleep", "Dream"], correct: 2, logic: "A long period of sleep." },
+            { q: "Which is the smallest?", options: ["Atom", "Molecule", "Electron", "Cell"], correct: 2, logic: "Electron is subatomic." },
+            { q: "Series: AZ, BY, CX, ...?", options: ["DW", "EV", "FU", "GT"], correct: 0, logic: "First forward, last backward." },
+            { q: "5 pencils = $10, 10 pencils = ?", options: ["$15", "$20", "$25", "$30"], correct: 1, logic: "Unitary method: $2 per pencil." },
+            { q: "Series: 1.5, 2.3, 3.1, 3.9, ...?", options: ["4.2", "4.4", "4.7", "5.1"], correct: 2, logic: "+0.8 each time." }
+        ],
+        'JavaBasics': [
+            { q: "Which is not a Java feature?", options: ["Dynamic", "Neutral", "Pointers", "OOP"], correct: 2, logic: "Java removes pointers for safety." },
+            { q: "hashCode() return type?", options: ["int", "long", "void", "Object"], correct: 0, logic: "Returns an integer hash." },
+            { q: "Size of float in Java?", options: ["8 bit", "16 bit", "32 bit", "64 bit"], correct: 2, logic: "Float is 4 bytes (32 bits)." },
+            { q: "Keyword to inherit a class?", options: ["implements", "extends", "inherits", "super"], correct: 1, logic: "Use 'extends' for classes." },
+            { q: "Entry point for Java program?", options: ["start()", "init()", "main()", "run()"], correct: 2, logic: "public static void main is required." },
+            { q: "Wrapper for 'char'?", options: ["Char", "String", "Character", "Chars"], correct: 2, logic: "java.lang.Character class." },
+            { q: "Access specifier most restrictive?", options: ["public", "protected", "private", "default"], correct: 2, logic: "Private is class-only." },
+            { q: "Base class for all Java classes?", options: ["String", "Main", "Object", "System"], correct: 2, logic: "java.lang.Object." },
+            { q: "Operator to create object?", options: ["create", "alloc", "new", "make"], correct: 2, logic: "The 'new' keyword." },
+            { q: "How many primitive types?", options: ["6", "7", "8", "9"], correct: 2, logic: "8: byte, short, int, long, float, double, char, boolean." },
+            { q: "Collection for unique elements?", options: ["List", "Set", "Map", "Vector"], correct: 1, logic: "Set interface ensures uniqueness." },
+            { q: "JVM stands for?", options: ["Java Variable Machine", "Java Virtual Machine", "Java Visual", "Joint"], correct: 1, logic: "Java Virtual Machine." },
+            { q: "Compile java code with?", options: ["jvm", "jdk", "jre", "javac"], correct: 3, logic: "javac command." },
+            { q: "String is a?", options: ["Primitive", "Class", "Method", "Variable"], correct: 1, logic: "String is a final class." },
+            { q: "Array index starts at?", options: ["-1", "0", "1", "Dynamic"], correct: 1, logic: "Zero-based indexing." },
+            { q: "Method with no return type?", options: ["void", "int", "Constructor", "Abstract"], correct: 2, logic: "Constructors have no return type." },
+            { q: "Default value of Object?", options: ["0", "undefined", "null", "empty"], correct: 2, logic: "Non-primitives default to null." },
+            { q: "Which handles exceptions?", options: ["try-catch", "throw", "throws", "all"], correct: 3, logic: "All are part of exception handling." },
+            { q: "Is main() overloadable?", options: ["Yes", "No", "Only static", "Only final"], correct: 0, logic: "Yes, but JVM only runs one signature." },
+            { q: "Interface methods are?", options: ["private", "static", "abstract", "final"], correct: 2, logic: "Implicitly public and abstract." },
+            { q: "Package for Random class?", options: ["java.util", "java.lang", "java.io", "java.net"], correct: 0, logic: "Part of the utilities package." },
+            { q: "Final variables must be?", options: ["Capital", "Initialized", "Static", "Public"], correct: 1, logic: "Value must be assigned once." },
+            { q: "Valid boolean declaration?", options: ["b=0", "b='false'", "b=false", "b=Boolean(0)"], correct: 2, logic: "true or false literals." },
+            { q: "Can a class be private?", options: ["Yes", "No", "Only if nested", "Only if static"], correct: 2, logic: "Only inner/nested classes can be private." },
+            { q: "What is bytecode?", options: ["Source", "Machine code", "Intermediate", "Error"], correct: 2, logic: "Intermediate code for JVM." }
+        ],
+        'JavaDebug': [
+            { q: "What is the output?", code: "int x = 5;\nSystem.out.println(x++);", options: ["5", "6", "Error", "0"], correct: 0, logic: "Post-increment: print then add." },
+            { q: "Error in this snippet?", code: "int[] arr = new int[5];\narr[5] = 10;", options: ["None", "NullPtr", "ArrayIndexOut", "CastError"], correct: 2, logic: "Index 5 is out of bounds (0-4)." },
+            { q: "Result of '10' + 20?", code: "String s = \"10\" + 20;", options: ["30", "1020", "Error", "10 20"], correct: 1, logic: "String concatenation." },
+            { q: "Identify output:", code: "System.out.println(10 == 10.0);", options: ["true", "false", "Error", "1"], correct: 0, logic: "Implicit promotion to double." },
+            { q: "What is printed?", code: "String a = \"java\";\nString b = \"java\";\nSystem.out.println(a == b);", options: ["true", "false", "Error", "null"], correct: 0, logic: "String Pool reference sharing." },
+            { q: "Error here?", code: "final int x = 10;\nx = 20;", options: ["None", "Final assignment", "Type mismatch", "Logic"], correct: 1, logic: "Cannot reassign final." },
+            { q: "Output?", code: "System.out.println(Math.floor(3.7));", options: ["3", "4", "3.0", "4.0"], correct: 2, logic: "Returns double value." },
+            { q: "What happens?", code: "while(true) {\n if(true) break;\n System.out.println(\"Hi\");\n}", options: ["Infinite", "Prints Hi", "No output", "Error"], correct: 2, logic: "Breaks before print." },
+            { q: "Output?", code: "int a=2, b=3;\nSystem.out.println(a + b + \"sum\");", options: ["5sum", "23sum", "sum5", "Error"], correct: 0, logic: "Addition then concat." },
+            { q: "Output?", code: "System.out.println(\"sum\" + 2 + 3);", options: ["sum5", "sum23", "5sum", "Error"], correct: 1, logic: "Concat all the way." },
+            { q: "Missing part?", code: "class A { A(int x) {} }\nA obj = new A();", options: ["Args", "Default constructor", "Semicolon", "Public"], correct: 1, logic: "Need default if param-constructor exists." },
+            { q: "Output of 10 / 4?", code: "int x = 10 / 4;", options: ["2.5", "2", "3", "0"], correct: 1, logic: "Integer truncation." },
+            { q: "Output?", code: "boolean b = false;\nif(b = true) System.out.print(\"X\");", options: ["X", "Nothing", "Error", "true"], correct: 0, logic: "Assignment in IF returns true." },
+            { q: "Output of 10 >> 1?", code: "System.out.println(10 >> 1);", options: ["20", "5", "9", "11"], correct: 1, logic: "Bitwise right shift (div by 2)." },
+            { q: "Fix the code:", code: "String s; System.out.println(s.length());", options: ["Init s", "Remove s", "Use size()", "No error"], correct: 0, logic: "Local variables must be initialized." },
+            { q: "Logic Error?", code: "for(int i=0; i<10; i--);", options: ["Infinite loop", "Runs 10 times", "Error", "Nothing"], correct: 0, logic: "i gets smaller, never hits 10." },
+            { q: "Output?", code: "System.out.println(7 % 10);", options: ["0", "7", "3", "0.7"], correct: 1, logic: "Remainder is 7." },
+            { q: "Output?", code: "System.out.println(\"Java\".substring(1,3));", options: ["av", "ava", "jav", "ja"], correct: 0, logic: "Start index to end-1." },
+            { q: "Error in:", code: "byte b = 128;", options: ["Limit", "Mismatch", "Cast", "None"], correct: 0, logic: "Byte max is 127." },
+            { q: "Output?", code: "System.out.println(5 != 5);", options: ["true", "false", "Error", "0"], correct: 1, logic: "False because they are equal." },
+            { q: "Output?", code: "int x = Integer.parseInt(\"10\");", options: ["10", "\"10\"", "Error", "10.0"], correct: 0, logic: "Converts string to int." },
+            { q: "Output?", code: "System.out.println(10 + 20 + \"30\");", options: ["60", "3030", "102030", "Error"], correct: 1, logic: "30 + \"30\" = 3030." },
+            { q: "Identify error:", code: "abstract class T { \n abstract void run() { }\n}", options: ["Body in abstract", "Static", "T", "None"], correct: 0, logic: "Abstract methods cannot have bodies." },
+            { q: "What is printed?", code: "System.out.println(\"A\" == new String(\"A\"));", options: ["true", "false", "Error", "A"], correct: 1, logic: "New keyword creates a different object." },
+            { q: "Result of 1.0/0.0?", code: "System.out.println(1.0/0.0);", options: ["Error", "0", "Infinity", "NaN"], correct: 2, logic: "Floating point division by zero is Infinity." }
+        ]
+    };
+
+
+    let currentCat = '';
+    let qIdx = 0;
+    let score = 0;
+    let unlockedLevel = localStorage.getItem('aptiLevel') || 0;
+
+
+    // --- Settings Logic ---
+    function toggleSettings() {
+        const modal = document.getElementById('settings-modal');
+        modal.style.display = modal.style.display === 'flex' ? 'none' : 'flex';
+    }
+
+
+    function setTheme(theme) {
+        if(theme === 'light') document.body.classList.add('light-mode');
+        else document.body.classList.remove('light-mode');
+    }
+
+
+    function saveSettings() {
+        const user = document.getElementById('set-user').value || 'Guest';
+        document.getElementById('user-display').innerText = '👤 ' + user;
+        localStorage.setItem('aptiUser', user);
+        toggleSettings();
+        if(document.getElementById('set-notify').checked) alert("Settings Saved!");
+    }
+
+
+    // --- Game Logic ---
+    function initDashboard() {
+        const grid = document.getElementById('category-box');
+        grid.innerHTML = '';
+        categories.forEach((cat, index) => {
+            const card = document.createElement('div');
+            card.className = `cat-card ${index > unlockedLevel ? 'locked' : ''}`;
+            card.innerHTML = `<h3>${cat.name}</h3><p>${cat.limit} Questions</p>`;
+            if(index <= unlockedLevel) {
+                card.onclick = () => startQuiz(cat.id);
+            }
+            grid.appendChild(card);
+        });
+    }
+
+
+    function startQuiz(id) {
+        currentCat = id;
+        qIdx = 0; score = 0;
+        document.getElementById('dashboard').classList.add('hidden');
+        document.getElementById('quiz-container').classList.remove('hidden');
+        document.getElementById('cat-name').innerText = id;
+        loadQuestion();
+    }
+
+
+    function loadQuestion() {
+        const data = questionBank[currentCat][qIdx];
+        if(!data) { endQuiz(); return; }
+        
+        document.getElementById('q-counter').innerText = `${qIdx + 1} / ${questionBank[currentCat].length}`;
+        document.getElementById('q-text').innerText = data.q;
+        document.getElementById('feedback').classList.add('hidden');
+        
+        const box = document.getElementById('options-box');
+        box.innerHTML = '';
+        data.options.forEach((opt, i) => {
+            const btn = document.createElement('button');
+            btn.className = 'option-btn';
+            btn.innerText = opt;
+            btn.onclick = (e) => checkAnswer(i, e);
+            box.appendChild(btn);
+        });
+    }
+
+
+    function checkAnswer(idx, event) {
+        const correct = questionBank[currentCat][qIdx].correct;
+        const btns = document.querySelectorAll('.option-btn');
+        btns.forEach(b => b.disabled = true);
+
+
+        if(idx === correct) {
+            btns[idx].classList.add('correct');
+            score++;
+            spawnFlowers(event.pageX, event.pageY);
+            if(document.getElementById('set-sound').checked) playWinSound();
+        } else {
+            btns[idx].style.background = '#ef4444';
+            btns[correct].classList.add('correct');
+        }
+
+
+        document.getElementById('logic-text').innerText = "💡 " + questionBank[currentCat][qIdx].logic;
+        document.getElementById('feedback').classList.remove('hidden');
+    }
+
+
+    function spawnFlowers(x, y) {
+        for(let i=0; i<12; i++) {
+            const f = document.createElement('div');
+            f.className = 'flower';
+            f.innerText = '✨'; // Golden Sparkle/Flower
+            f.style.left = x + 'px';
+            f.style.top = y + 'px';
+            f.style.setProperty('--dx', (Math.random() - 0.5) * 200 + 'px');
+            f.style.setProperty('--dy', (Math.random() - 0.5) * 200 + 'px');
+            document.body.appendChild(f);
+            setTimeout(() => f.remove(), 1500);
+        }
+    }
+
+
+    function nextQuestion() {
+        qIdx++;
+        loadQuestion();
+    }
+
+
+    function endQuiz() {
+        document.getElementById('quiz-container').classList.add('hidden');
+        document.getElementById('result-screen').classList.remove('hidden');
+        const total = questionBank[currentCat].length;
+        document.getElementById('result-score').innerText = `${score} / ${total}`;
+
+
+        // Unlock next level if score is > 70%
+        if(score / total >= 0.7) {
+            const currentLevelIdx = categories.findIndex(c => c.id === currentCat);
+            if(currentLevelIdx == unlockedLevel) {
+                unlockedLevel++;
+                localStorage.setItem('aptiLevel', unlockedLevel);
+            }
+            document.getElementById('result-msg').innerText = "Level Mastered! Next level unlocked.";
+        } else {
+            document.getElementById('result-msg').innerText = "Score 70% to unlock next level.";
+        }
+    }
+
+
+    function playWinSound() {
+        const audio = new Audio('https://www.soundjay.com/misc/sounds/bell-ringing-05.mp3');
+        audio.volume = 0.2;
+        audio.play();
+    }
+
+
+    // Load saved name
+    const savedName = localStorage.getItem('aptiUser');
+    if(savedName) document.getElementById('user-display').innerText = '👤 ' + savedName;
+
+
+    initDashboard();
+</script>
+
+
+</body>
+</html>
+
